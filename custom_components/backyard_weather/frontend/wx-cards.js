@@ -17,11 +17,11 @@ const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null
 const fix = (v, d = 0) => (num(v) === null ? "–" : (Math.round(Number(v) * 10 ** d) / 10 ** d + 0).toFixed(d));
 
 const CSS = `
-  :host { display:block; --wx-temp:#f47230; --wx-rain:#257de0; --wx-ink:var(--primary-text-color); --wx-soft:var(--secondary-text-color);
+  :host { display:flex; flex-direction:column; --wx-temp:#f47230; --wx-rain:#257de0; --wx-ink:var(--primary-text-color); --wx-soft:var(--secondary-text-color);
     --wx-line:var(--divider-color); --wx-bg:var(--ha-card-background, var(--card-background-color, #fff));
     --wx-warn:#d28e05; --wx-serious:#e76624; --wx-critical:#d03b3b; }
   :host([dark]) { --wx-temp:#e76624; --wx-rain:#338ced; }
-  ha-card { padding:16px; container-type:inline-size; color:var(--wx-ink); height:100%; box-sizing:border-box; }
+  ha-card { padding:16px; container-type:inline-size; color:var(--wx-ink); flex:1 0 auto; box-sizing:border-box; }
   h2 { font-size:16px; font-weight:500; margin:0 0 12px; line-height:1.3; }
   .soft { color:var(--wx-soft); } .small { font-size:13px; line-height:1.4; }
   button { font:inherit; color:inherit; background:none; border:0; padding:0; text-align:left; cursor:pointer; }
@@ -370,8 +370,96 @@ class WxRadar extends HTMLElement {
   getGridOptions() { return { columns: "full", rows: "auto" }; }
 }
 
+/* ---------- The page: columns that stack on their own, so nothing leaves a hole ---------- */
+class WxPage extends HTMLElement {
+  setConfig(c) {
+    this._config = c;
+    this._items = null;
+    this._mode = null;
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `<style>
+      :host { display:block; box-sizing:border-box; padding:16px; }
+      .all { max-width:1760px; margin:0 auto; display:grid; gap:16px;
+        /* Home Assistant takes the borders off a card that fills a page. The cards in here are ordinary ones */
+        --ha-card-border-radius:var(--restore-card-border-radius); --ha-card-border-width:var(--restore-card-border-width); --ha-card-box-shadow:var(--restore-card-box-shadow); }
+      .cols { display:grid; gap:16px; } .col { display:flex; flex-direction:column; gap:16px; min-width:0; } .col:empty { display:none; }
+      .two .cols { grid-template-columns:minmax(320px,2fr) minmax(0,3fr); } .three .cols { grid-template-columns:minmax(330px,1fr) minmax(0,1.8fr) minmax(330px,1fr); }
+      .item { min-width:0; } .item[hidden] { display:none; }
+      /* All columns end at the same height: the map or chart in them grows, or else the last card does */
+      .grow { flex:1 0 auto; display:flex; flex-direction:column; } .grow > * { flex:1 0 auto; }
+      .fill { position:relative; } .fill > * { position:absolute; inset:0; }
+      h2 { font-size:16px; font-weight:500; margin:8px 0 -4px; color:var(--primary-text-color); } .below { display:grid; gap:16px; }
+      .two .below { grid-template-columns:1fr 1fr; } .three .below { grid-template-columns:repeat(4,1fr); } .below > .item { min-width:0; }
+      @media (max-width:600px) { :host { padding:8px; } .all, .cols, .col, .below { gap:8px; } }
+    </style><div class="all"><div class="col top"></div><div class="cols"><div class="col" id="a"></div><div class="col" id="b"></div><div class="col" id="c"></div></div><h2></h2><div class="below"></div></div>`;
+    this.shadowRoot.querySelector("h2").textContent = c.below_title || "";
+    this._build();
+  }
+  async _build() {
+    const config = this._config, helpers = await window.loadCardHelpers();
+    if (config !== this._config) return;
+    this._items = config.cards.map((entry) => {
+      const box = document.createElement("div");
+      box.className = entry.fill ? "item fill" : "item";
+      if (entry.fill) box.style.minHeight = entry.fill;
+      const make = () => {
+        const card = helpers.createCardElement(entry.card);
+        // A card that loads late asks to be made again
+        card.addEventListener("ll-rebuild", (e) => { e.stopPropagation(); make(); }, { once: true });
+        if (this._hass) card.hass = this._hass;
+        item.card = card;
+        box.replaceChildren(card);
+      };
+      const item = { ...entry, box };
+      make();
+      return item;
+    });
+    this._mode = null;
+    this._place();
+    this._show();
+  }
+  /* Which card goes where: one column on phones, two on laptops, three on wall screens */
+  _place() {
+    const width = this.clientWidth;
+    if (!this._items || !width) return;
+    const mode = width < 760 ? "one" : width < 1240 ? "two" : "three";
+    if (mode === this._mode) return;
+    this._mode = mode;
+    const $ = (s) => this.shadowRoot.querySelector(s);
+    $(".all").className = `all ${mode}`;
+    for (const item of this._items) {
+      const col = item.at === "top" || item.at === "below" ? item.at : mode === "three" ? item.at : mode === "two" ? item.two || item.at : "a";
+      const home = $(col.length > 1 ? `.${col}` : `#${col}`);
+      if (item.box.parentNode !== home || home.lastChild !== item.box) home.append(item.box);
+    }
+    this._even();
+  }
+  _show() {
+    let changed = false;
+    for (const item of this._items || []) {
+      if (!item.when) continue;
+      const s = this._hass?.states[item.when.entity]?.state;
+      const hide = !("above" in item.when ? Number(s) > item.when.above : s === item.when.state);
+      if (hide !== item.box.hidden) { item.box.hidden = hide; changed = true; }
+    }
+    if (changed) this._even();
+  }
+  _even() {
+    for (const col of this.shadowRoot.querySelectorAll(".cols .col")) {
+      const shown = [...col.children].filter((b) => !b.hidden), grow = shown.find((b) => b.classList.contains("fill")) || shown.at(-1);
+      for (const b of col.children) b.classList.toggle("grow", b === grow);
+    }
+    const top = this.shadowRoot.querySelector(".top");
+    top.style.display = [...top.children].some((b) => !b.hidden) ? "" : "none";
+  }
+  set hass(h) { this._hass = h; for (const i of this._items || []) i.card.hass = h; this._show(); }
+  connectedCallback() { this._ro = new ResizeObserver(() => this._place()); this._ro.observe(this); }
+  disconnectedCallback() { this._ro?.disconnect(); }
+  getCardSize() { return 30; }
+}
+
 for (const [tag, cls, name] of [["wx-now-card", WxNow, "Weather: now"], ["wx-hourly-card", WxHourly, "Weather: next 24 hours"], ["wx-daily-card", WxDaily, "Weather: 10 days"],
-  ["wx-lightning-card", WxLightning, "Weather: lightning"], ["wx-fire-card", WxFire, "Weather: fire danger"], ["wx-alerts-card", WxAlerts, "Weather: NWS alerts"], ["wx-radar-card", WxRadar, "Weather: radar"]]) {
+  ["wx-lightning-card", WxLightning, "Weather: lightning"], ["wx-fire-card", WxFire, "Weather: fire danger"], ["wx-alerts-card", WxAlerts, "Weather: NWS alerts"], ["wx-radar-card", WxRadar, "Weather: radar"], ["wx-page", WxPage, "Weather: whole page"]]) {
   if (!customElements.get(tag)) customElements.define(tag, cls);
   (window.customCards = window.customCards || []).push({ type: tag, name, description: "Part of the Ecowitt weather page" });
 }

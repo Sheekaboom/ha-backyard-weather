@@ -23,6 +23,16 @@ WALK = """(want) => {
   return out;
 }"""
 
+STACKS = """() => {
+  let page;
+  const walk = (root) => root.querySelectorAll('*').forEach((e) => { if (e.localName === 'wx-page') page = e; if (e.shadowRoot) walk(e.shadowRoot); });
+  walk(document);
+  return [...page.shadowRoot.querySelectorAll('.cols .col')].map((col) => [...col.children].filter((b) => !b.hidden).map((b) => {
+    const r = b.getBoundingClientRect(), drawn = b.firstChild.shadowRoot?.querySelector('ha-card') || b.firstChild;
+    return {what: b.firstChild.localName, top: r.top, bottom: r.bottom, card: drawn.getBoundingClientRect().height};
+  })).filter((col) => col.length);
+}"""
+
 
 @pytest.fixture(scope="module")
 def browser():
@@ -85,6 +95,27 @@ def test_page_stays_put_when_the_radar_arrives(ha, page):
     assert "map" in after["wx-radar-card"]["text"]
     for tag in CARDS:
         assert abs(after[tag]["y"] - before[tag]["y"]) <= 1, tag
+
+
+@pytest.mark.parametrize("storm", [False, True], ids=["calm", "storm"])
+def test_no_holes_between_cards(ha, page, storm):
+    ha.post("/api/states/binary_sensor.wx_thunderstorm_near", {"state": "on" if storm else "off"})
+    phone = page.viewport_size["width"] < 600
+    page.goto(ha.url + "/backyard-weather/home")
+    find(ha, page, "cards", lambda c: CARDS <= {x["tag"] for x in c} and ("wx-lightning-card" in {x["tag"] for x in c}) == storm)
+    for width, columns in ((390, 1),) if phone else ((1024, 2), (1280, 2), (1440, 2), (1536, 3), (1920, 3), (2560, 3)):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(700)
+        stacks = page.evaluate(STACKS)
+        assert len(stacks) == columns, width
+        for boxes in stacks:
+            for above, below in zip(boxes, boxes[1:], strict=False):
+                assert 0 <= below["top"] - above["bottom"] <= 17, (width, above, below)
+            # What is drawn fills its place, so no hole hides inside one
+            assert all(b["card"] >= b["bottom"] - b["top"] - 1 for b in boxes), (width, boxes)
+        ends = [boxes[-1]["bottom"] for boxes in stacks]
+        assert max(ends) - min(ends) <= 1, (width, ends)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
 
 
 def test_page_that_was_open_during_setup(ha, page):
