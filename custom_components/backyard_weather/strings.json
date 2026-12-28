@@ -1,0 +1,222 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Backyard Weather",
+        "description": "You can change the phones and the Overview page later.",
+        "data": {
+          "phones": "Phones for hail alerts",
+          "overview": "Replace the Weather summary on the Overview page",
+          "companions": "Also install Weather Radar Card and Blitzortung"
+        },
+        "data_description": {
+          "companions": "Two community projects by other authors, from the Marketplace: the radar map and live lightning. Blitzortung is set up for your home zone.",
+          "phones": "Only phones with the Home Assistant app are listed."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Backyard Weather",
+        "menu_options": {
+          "phones": "Phones for hail alerts",
+          "overview": "Overview page",
+          "sensors": "Station sensors"
+        }
+      },
+      "phones": {
+        "title": "Hail alerts",
+        "description": "Choose the phones that get hail alerts. Only phones with the Home Assistant app are listed. You can change this later.",
+        "data": {
+          "phones": "Phones"
+        }
+      },
+      "sensors": {
+        "title": "Station sensors",
+        "description": "Ecowitt sensors are found automatically. Choose one here only to replace the automatic choice.",
+        "data": {
+          "temperature": "Temperature",
+          "feels_like": "Feels like",
+          "dew_point": "Dew point",
+          "humidity": "Humidity",
+          "pressure": "Pressure",
+          "wind_speed": "Wind speed",
+          "wind_gust": "Wind gust",
+          "max_gust": "Top gust today",
+          "wind_dir": "Wind direction",
+          "rain_rate": "Rain rate",
+          "rain_event": "Rain event",
+          "rain_today": "Rain today",
+          "rain_month": "Rain this month",
+          "rain_year": "Rain this year",
+          "solar": "Solar radiation",
+          "uv": "UV index"
+        }
+      },
+      "overview": {
+        "title": "Overview page",
+        "description": "Shows your station and any urgent weather in the Overview's Weather summary, and opens the Weather page when tapped. Reload open browsers after changing this.",
+        "data": {
+          "overview": "Replace the Weather summary on the Overview page"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "temperature": {
+        "name": "Temperature"
+      },
+      "feels_like": {
+        "name": "Feels like"
+      },
+      "dew_point": {
+        "name": "Dew point"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "pressure": {
+        "name": "Pressure"
+      },
+      "wind_speed": {
+        "name": "Wind speed"
+      },
+      "wind_gust": {
+        "name": "Wind gust"
+      },
+      "max_gust": {
+        "name": "Top gust today"
+      },
+      "wind_dir": {
+        "name": "Wind direction"
+      },
+      "rain_rate": {
+        "name": "Rain rate"
+      },
+      "rain_event": {
+        "name": "Rain event"
+      },
+      "rain_today": {
+        "name": "Rain today"
+      },
+      "rain_month": {
+        "name": "Rain this month"
+      },
+      "rain_year": {
+        "name": "Rain this year"
+      },
+      "solar": {
+        "name": "Solar radiation"
+      },
+      "uv": {
+        "name": "UV index"
+      },
+      "high_today": {
+        "name": "High today"
+      },
+      "low_today": {
+        "name": "Low today"
+      },
+      "pressure_change_3h": {
+        "name": "Pressure change, 3 hours"
+      },
+      "model": {
+        "name": "Forecast updated"
+      },
+      "short_term": {
+        "name": "Short-term outlook"
+      },
+      "lightning": {
+        "name": "Nearest lightning"
+      },
+      "alerts": {
+        "name": "Weather alerts"
+      },
+      "air_quality": {
+        "name": "Air quality"
+      },
+      "fire_danger": {
+        "name": "Fire danger",
+        "state": {
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high",
+          "extreme": "Extreme"
+        }
+      },
+      "fire_index": {
+        "name": "Fire weather index"
+      }
+    },
+    "binary_sensor": {
+      "raining": {
+        "name": "Raining"
+      },
+      "thunderstorm_near": {
+        "name": "Thunderstorm near"
+      },
+      "hail_warning": {
+        "name": "Hail warning"
+      }
+    },
+    "switch": {
+      "hail_alerts": {
+        "name": "Hail alerts"
+      }
+    },
+    "button": {
+      "test_alert": {
+        "name": "Send a test alert"
+      },
+      "refresh": {
+        "name": "Update now"
+      }
+    },
+    "weather": {
+      "home": {
+        "name": "Home"
+      }
+    }
+  },
+  "issues": {
+    "missing_ecowitt": {
+      "title": "Backyard Weather: Ecowitt is not set up",
+      "description": "Add the Ecowitt integration so the page can show your station's readings and tune the forecast with them."
+    },
+    "missing_blitzortung": {
+      "title": "Backyard Weather: add live lightning",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Backyard Weather: add live lightning",
+            "description": "Blitzortung shows lightning strikes near you. It is set up for your home zone automatically. Select Submit to install it from the Marketplace. It is a community project by another author: {repository}"
+          }
+        },
+        "error": {
+          "install_failed": "Could not finish: {reason}. You can also install it yourself under Settings > Marketplace."
+        }
+      }
+    },
+    "missing_radar": {
+      "title": "Backyard Weather: add the radar map",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Backyard Weather: add the radar map",
+            "description": "Weather Radar Card draws the radar. Reload open browsers afterwards. Select Submit to install it from the Marketplace. It is a community project by another author: {repository}"
+          }
+        },
+        "error": {
+          "install_failed": "Could not finish: {reason}. You can also install it yourself under Settings > Marketplace."
+        }
+      }
+    }
+  }
+}

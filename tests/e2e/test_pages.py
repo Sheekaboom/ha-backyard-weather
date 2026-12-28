@@ -1,0 +1,82 @@
+"""The pages in a real browser, on a wall screen and a phone."""
+
+import json
+import os
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+CARDS = {"wx-now-card", "wx-hourly-card", "wx-daily-card", "wx-fire-card", "wx-radar-card"}
+WALK = """(want) => {
+  const out = [];
+  const walk = (root) => root.querySelectorAll('*').forEach((e) => {
+    const tag = e.tagName.toLowerCase();
+    if (e.offsetWidth && (want === 'cards' ? tag.startsWith('wx-') : tag === 'hui-tile-card')) {
+      const b = e.getBoundingClientRect(), card = e.shadowRoot?.querySelector('ha-card');
+      out.push({tag, config: e._config, text: (e.shadowRoot || e).textContent, x: b.x, y: b.y, w: b.width, h: b.height, over: card ? card.scrollWidth - card.clientWidth : 0});
+    }
+    if (e.shadowRoot) walk(e.shadowRoot);
+  });
+  walk(document);
+  return out;
+}"""
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox"])
+        yield b
+        b.close()
+
+
+@pytest.fixture(params=[(1500, 1000), (390, 844)], ids=["wall", "phone"])
+def page(ha, browser, request):
+    context = browser.new_context(viewport={"width": request.param[0], "height": request.param[1]})
+    ha.login()
+    tokens = {**ha.tokens, "access_token": ha.token, "hassUrl": ha.url, "clientId": ha.url + "/", "expires": 9999999999999}
+    context.add_init_script(f"try {{ localStorage.setItem('hassTokens', {json.dumps(json.dumps(tokens))}) }} catch (e) {{}}")
+    page = context.new_page()
+    page.problems = []
+    page.on("pageerror", lambda e: page.problems.append(str(e)))
+    yield page
+    context.close()
+
+
+def find(ha, page, want, check):
+    return ha.wait(lambda: (found := page.evaluate(WALK, want)) and check(found) and found, 40)
+
+
+def test_weather_page(ha, page):
+    for gateway in ("GW2000A", "GW3000A"):
+        ha.station(gateway, 46.0)
+    ha.wait(lambda: ha.state("sensor.wx_temperature")["state"] == "46.0")
+    page.goto(ha.url + "/backyard-weather/home")
+    cards = find(ha, page, "cards", lambda c: CARDS <= {x["tag"] for x in c})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    for card in cards:
+        assert card["over"] <= 1, f"{card['tag']} is wider than its space"
+        # Values that never made it into the page
+        for word in ("undefined", "NaN", "[object"):
+            assert word not in card["text"].split("}")[-1], f"{word} in {card['tag']}"
+    text = {c["tag"]: c["text"] for c in cards}
+    assert "46" in text["wx-now-card"]
+    assert "Next 7 days" in text["wx-fire-card"]
+    ours = [p for p in page.problems if "wx" in p.lower()]
+    assert not ours, ours
+
+
+def test_overview_summary(ha, page):
+    ha.post("/api/states/weather.a_different_service", {"state": "sunny", "attributes": {"temperature": 99}})
+    page.goto(ha.url + "/home")
+
+    def tap():
+        tile = next((x for x in page.evaluate(WALK, "tiles") if (x["config"] or {}).get("entity") == "weather.backyard"), None)
+        if tile:
+            page.mouse.click(tile["x"] + tile["w"] * 0.7, tile["y"] + tile["h"] / 2)
+            page.wait_for_timeout(1000)
+        # The page moves while it loads, so a tap can miss at first
+        return page.url.endswith("/backyard-weather/home")
+
+    ha.wait(tap, 60)

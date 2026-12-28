@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 200
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "E", "F", "I", "S", "UP", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B023", "E402", "E731", "S"]
+"docs/**" = ["E501"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+
+[tool.pytest.ini_options]
+pythonpath = ["tests/e2e"]

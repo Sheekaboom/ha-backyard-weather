@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 640" width="680" height="640" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+<title>When you get a hail alert</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#818b98"/></marker></defs>
+<rect width="680" height="640" rx="12" fill="#ffffff"/>
+<path d="M340 86L340 126" fill="none" stroke="#818b98" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M530 159L562 159" fill="none" stroke="#818b98" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#a)"/><text x="546" y="150" font-size="13" font-weight="600" text-anchor="middle" fill="#1f2328">no</text>
+<path d="M340 192L340 232" fill="none" stroke="#818b98" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#a)"/><text x="350" y="216" font-size="13" font-weight="600" text-anchor="start" fill="#1f2328">yes</text>
+<path d="M340 298L340 338" fill="none" stroke="#818b98" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M530 371L562 371" fill="none" stroke="#818b98" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#a)"/><text x="546" y="362" font-size="13" font-weight="600" text-anchor="middle" fill="#1f2328">no</text>
+<path d="M340 404L340 444" fill="none" stroke="#818b98" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#a)"/><text x="350" y="428" font-size="13" font-weight="600" text-anchor="start" fill="#1f2328">yes</text>
+<rect x="170" y="20" width="340" height="66" rx="10" fill="#ddf0ff" stroke="#54a3e8" stroke-width="1.5"/><text x="340.0" y="49" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Check for alerts every minute</text><text x="340.0" y="67" text-anchor="middle" font-size="13" fill="#59636e">National Weather Service, for your exact spot</text>
+<rect x="150" y="126" width="380" height="66" rx="33.0" fill="#fff8c5" stroke="#c99a1b" stroke-width="1.5"/><text x="340.0" y="155" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Does a warning mention hail?</text><text x="340.0" y="173" text-anchor="middle" font-size="13" fill="#59636e">its size tag, or the word hail in a warning&#x27;s text</text>
+<rect x="562" y="134" width="100" height="50" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/><text x="612.0" y="164" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Nothing</text>
+<rect x="170" y="232" width="340" height="66" rx="10" fill="#dafbe1" stroke="#4ab866" stroke-width="1.5"/><text x="340.0" y="261" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Put it at the top of the page</text><text x="340.0" y="279" text-anchor="middle" font-size="13" fill="#59636e">with the expected size and end time</text>
+<rect x="150" y="338" width="380" height="66" rx="33.0" fill="#fff8c5" stroke="#c99a1b" stroke-width="1.5"/><text x="340.0" y="367" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Is it new, or is the hail now bigger?</text><text x="340.0" y="385" text-anchor="middle" font-size="13" fill="#59636e">the same warning never alerts twice</text>
+<rect x="562" y="346" width="100" height="50" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/><text x="612.0" y="376" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">No alert</text>
+<rect x="170" y="444" width="340" height="66" rx="10" fill="#dafbe1" stroke="#4ab866" stroke-width="1.5"/><text x="340.0" y="473" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2328">Send it to your phones</text><text x="340.0" y="491" text-anchor="middle" font-size="13" fill="#59636e">and keep a copy in Home Assistant</text>
+<text x="340" y="556" font-size="13" text-anchor="middle" font-weight="400" fill="#59636e">Your station can&#x27;t tell hail from heavy rain, so alerts come only from official warnings.</text>
+<text x="340" y="576" font-size="13" text-anchor="middle" font-weight="400" fill="#59636e">If the forecast itself shows hail, the page says “Hail possible” without an alert.</text>
+<text x="340" y="606" font-size="13" text-anchor="middle" font-weight="600" fill="#1f2328">Keep your phone&#x27;s built-in emergency alerts on too.</text>
+</svg>
