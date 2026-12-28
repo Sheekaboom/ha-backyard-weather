@@ -3,7 +3,7 @@
 A Home Assistant weather page built around your own Ecowitt station (GW1200, GW2000, GW3000 and others), for wall screens and phones.
 
 - Current conditions from your station, updated as each reading arrives
-- Radar with wind, lightning and warning overlays you can switch on and off
+- Animated radar on its own tab, with wind, lightning and warning overlays, and an optional quick look on the main page
 - Nearest lightning, its direction, and whether the storm is approaching
 - 24-hour forecast tuned by your station, rain for the next 3 hours, and a 10-day outlook
 - National Weather Service alerts, with hail alerts to your phone
@@ -38,6 +38,9 @@ If you used the copy-and-paste version, first delete `packages/wx_weather.yaml`,
 
 **Settings > Devices & services > Backyard Weather > Configure** changes the phones, or replaces a station sensor that was
 picked wrongly. Sensors are normally found by themselves, and a new gateway takes over once it reports.
+
+**Show radar on this page**, a switch on the Weather tab, adds or removes the small radar map there, for everyone who uses
+the page. The map shows only the latest picture and loads after everything else. Tap it for the full radar.
 
 ## The Overview page
 

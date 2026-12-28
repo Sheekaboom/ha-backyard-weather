@@ -63,7 +63,11 @@ def test_charts_and_links():
 
 def test_radar_on_both_tabs():
     text = (CODE / "frontend/dashboard.yaml").read_text()
-    assert text.count("type: custom:wx-radar-card") == text.count("dwd_wind_flow: true") == text.count("dwd_wind_flow_color_dark:") == 2
+    assert text.count("type: custom:wx-radar-card") == 2
+    quick, full = text.split("  - title: Radar\n")
+    # The Weather tab only gets the latest picture, so it stays quick
+    assert "past_minutes: 0" in quick and "wait: true" in quick and "dwd_wind_flow" not in quick and "show_alerts" not in quick
+    assert "dwd_wind_flow: true" in full and "dwd_wind_flow_color_dark:" in full
     assert "dwd_wind:" not in text, "arrows were too distracting"
     # MapTiles alone stays bright in dark mode
     assert "map_style: MapTiles\n" not in text

@@ -8,7 +8,9 @@ views:
       # Cards go into columns a, b and c on wide screens. With two columns, "two"
       # says where a card goes instead. Phones show them all in this order.
       # "fill" is the least height of a card that grows into space left in its column.
+      # "bare" and "bare_two" are the places without the radar map, so the columns stay even.
       - type: custom:wx-page
+        radar_switch: switch.wx_radar_on_page
         below_title: Last 48 hours
         cards:
           # Only there while the National Weather Service has an alert for you
@@ -19,45 +21,40 @@ views:
             card: { type: custom:wx-now-card }
           # Only there when lightning is within 60 miles
           - at: b
+            bare_two: a
             when: { entity: binary_sensor.wx_thunderstorm_near, state: "on" }
             card: { type: custom:wx-lightning-card }
+          # A quick look: only the latest picture, and it loads after the rest of the page.
+          # Animation, wind and warnings are on the Radar tab, one tap away
           - at: b
-            fill: 520px
+            when: { entity: switch.wx_radar_on_page, state: "on" }
+            fill: 380px
             card:
               type: custom:wx-radar-card
+              wait: true
+              opens: /backyard-weather/radar
               data_source: NOAA
-              # A lighter map and fewer frames than the Radar tab, so it loads faster
               map_style: Auto
               low_power_mode: true
+              static_map: true
               zoom_level: 7
-              past_minutes: 60
-              frame_stride_minutes: 10
-              height: 520px
-              show_playback: true
-              show_progress_bar: true
+              past_minutes: 0
+              height: 380px
               show_color_bar: true
-              show_zoom: true
-              show_recenter: true
-              # Buttons on the map turn each overlay on or off
-              show_layer_toggles: true
               show_lightning: true
               lightning_max_age_minutes: 30
-              show_alerts: true
-              wind_source: ndfd_wind
-              # Wind as soft moving lines. The violet tint keeps them apart from the radar's colors
-              dwd_wind_flow: true
-              dwd_wind_flow_color_light: rgba(92, 62, 190, 0.55)
-              dwd_wind_flow_color_dark: rgba(186, 170, 255, 0.6)
-              # Lets a finger or the wheel scroll the page past the map.
-              # The Radar tab has a map you can drag around.
-              disable_scroll: true
-              disable_wheel_zoom: true
+          - at: b
+            when: { entity: switch.wx_radar_on_page, state: "off" }
+            bare: c
+            card: { type: custom:wx-radar-link }
           - at: b
             card: { type: custom:wx-hourly-card }
           - at: c
             two: b
+            bare: a
             card: { type: custom:wx-daily-card }
           - at: a
+            bare: c
             card: { type: custom:wx-fire-card }
           - at: c
             two: a
@@ -67,15 +64,20 @@ views:
                 **{{ '%.2f' | format(states('sensor.wx_rain_month') | float(0)) }} in** of rain this month,
                 **{{ '%.2f' | format(states('sensor.wx_rain_year') | float(0)) }} in** this year
           - at: a
+            bare: c
             card:
               type: entities
               entities:
+                - entity: switch.wx_radar_on_page
+                  name: Show radar on this page
                 - entity: switch.wx_hail_alerts
                   name: Send hail alerts
                 - entity: button.wx_test_alert
                   name: Send a test alert
           - at: c
             two: a
+            bare: b
+            bare_two: b
             fill: 260px
             card:
               type: statistics-graph

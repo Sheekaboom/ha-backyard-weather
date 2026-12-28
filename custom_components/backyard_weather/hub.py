@@ -104,7 +104,7 @@ class Hub:
         self.raining = False
         # Kept across restarts
         self.data: dict[str, Any] = {
-            "model": None, "learned": None, "day": None, "pressure": [], "hail_alerts": True, "sent": {},
+            "model": None, "learned": None, "day": None, "pressure": [], "hail_alerts": True, "radar_on_page": True, "sent": {},
             "rain": {}, "ground": None, "close_strike": 0,
         }
         self._store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN)
@@ -590,6 +590,12 @@ class Hub:
     def set_hail_alerts(self, on: bool) -> None:
         """Turn hail alerts on or off."""
         self.data["hail_alerts"] = on
+        self._save(1)
+        self._changed()
+
+    def set_radar_on_page(self, on: bool) -> None:
+        """Show or leave out the map on the Weather tab."""
+        self.data["radar_on_page"] = on
         self._save(1)
         self._changed()
 

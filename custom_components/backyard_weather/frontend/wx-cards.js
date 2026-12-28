@@ -337,18 +337,30 @@ class WxAlerts extends WxBase {
 }
 
 /* ---------- Radar: Weather Radar Card, or how to get it ---------- */
+class WxRadarLink extends WxBase {
+  watch = [];
+  css = `a { display:flex; align-items:center; gap:12px; min-height:28px; color:var(--wx-ink); text-decoration:none; font-size:16px; } a ha-icon:last-child { margin-left:auto; color:var(--wx-soft); }`;
+  view() { return `<a href="/backyard-weather/radar"><ha-icon icon="mdi:radar"></ha-icon>Open radar<ha-icon icon="mdi:chevron-right"></ha-icon></a>`; }
+}
+
 class WxRadar extends HTMLElement {
   setConfig(c) {
-    this._config = { ...c, type: "custom:weather-radar-card" };
+    const { opens, wait, ...map } = c;
+    this._opens = opens;
+    this._wait = wait;
+    this._config = { ...map, type: "custom:weather-radar-card" };
     this._card = null;
     // Take up the full height from the start, so the page doesn't move when the map arrives
     this.style.display = "block";
     this.style.minHeight = c.height || "400px";
-    if (customElements.get("weather-radar-card")) return this._make();
+    if (customElements.get("weather-radar-card") && !wait) return this._make();
     this._say("Loading the radar map…");
-    customElements.whenDefined("weather-radar-card").then(() => { if (!this._card) this._make(); });
+    // "wait" lets the rest of the page draw before the map starts downloading
+    const ready = wait ? new Promise((go) => setTimeout(() => (window.requestIdleCallback || setTimeout)(go, { timeout: 2000 }), 600)) : null;
+    Promise.all([customElements.whenDefined("weather-radar-card"), ready]).then(() => { this._ready = true; this.connectedCallback(); });
     setTimeout(() => this._explain(), 4000);
   }
+  connectedCallback() { if (this._ready && !this._card && this.isConnected) this._make(); }
   _say(html) {
     this.innerHTML = `<ha-card style="box-sizing:border-box;height:100%;min-height:inherit;padding:16px;line-height:1.5;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--secondary-text-color)"><span>${html}</span></ha-card>`;
   }
@@ -364,6 +376,17 @@ class WxRadar extends HTMLElement {
     this._card.setConfig(this._config);
     if (this._hass) this._card.hass = this._hass;
     this.replaceChildren(this._card);
+    if (this._opens) this._cover();
+  }
+  /* A tap anywhere on a small map opens the full one. The credits at the bottom stay clickable */
+  _cover() {
+    const link = document.createElement("a");
+    link.href = this._opens;
+    link.setAttribute("aria-label", "Open the full radar");
+    link.style.cssText = "position:absolute;inset:0 0 34px;z-index:2;border-radius:12px";
+    link.innerHTML = `<span style="position:absolute;top:10px;right:10px;padding:6px 12px;border-radius:16px;font-size:14px;background:var(--card-background-color);color:var(--primary-text-color);box-shadow:0 1px 3px rgba(0,0,0,.3)">Full radar</span>`;
+    if (getComputedStyle(this).position === "static") this.style.position = "relative";
+    this.append(link);
   }
   set hass(h) { this._hass = h; if (this._card) this._card.hass = h; }
   getCardSize() { return 9; }
@@ -410,25 +433,27 @@ class WxPage extends HTMLElement {
         item.card = card;
         box.replaceChildren(card);
       };
-      const item = { ...entry, box };
-      make();
+      const item = { ...entry, box, make, card: null };
+      // A card that is not shown is not made, so a hidden map downloads nothing
+      if (entry.when) box.hidden = true; else make();
       return item;
     });
     this._mode = null;
-    this._place();
     this._show();
+    this._place();
   }
   /* Which card goes where: one column on phones, two on laptops, three on wall screens */
   _place() {
     const width = this.clientWidth;
     if (!this._items || !width) return;
     const mode = width < 760 ? "one" : width < 1240 ? "two" : "three";
-    if (mode === this._mode) return;
-    this._mode = mode;
+    const bare = this._bare = this._config.radar_switch && this._hass?.states[this._config.radar_switch]?.state === "off";
+    if (`${mode}${bare}` === this._mode) return;
+    this._mode = `${mode}${bare}`;
     const $ = (s) => this.shadowRoot.querySelector(s);
     $(".all").className = `all ${mode}`;
     for (const item of this._items) {
-      const col = item.at === "top" || item.at === "below" ? item.at : mode === "three" ? item.at : mode === "two" ? item.two || item.at : "a";
+      const col = item.at === "top" || item.at === "below" ? item.at : mode === "three" ? (bare && item.bare) || item.at : mode === "two" ? (bare && item.bare_two) || item.two || item.at : "a";
       const home = $(col.length > 1 ? `.${col}` : `#${col}`);
       if (item.box.parentNode !== home || home.lastChild !== item.box) home.append(item.box);
     }
@@ -439,10 +464,15 @@ class WxPage extends HTMLElement {
     for (const item of this._items || []) {
       if (!item.when) continue;
       const s = this._hass?.states[item.when.entity]?.state;
+      if (item.card && (!s || s === "unavailable")) continue; // Home Assistant is restarting
       const hide = !("above" in item.when ? Number(s) > item.when.above : s === item.when.state);
-      if (hide !== item.box.hidden) { item.box.hidden = hide; changed = true; }
+      if (hide !== item.box.hidden) {
+        item.box.hidden = hide;
+        if (hide) { item.box.replaceChildren(); item.card = null; } else item.make();
+        changed = true;
+      }
     }
-    if (changed) this._even();
+    if (changed) { this._place(); this._even(); }
   }
   _even() {
     for (const col of this.shadowRoot.querySelectorAll(".cols .col")) {
@@ -452,14 +482,14 @@ class WxPage extends HTMLElement {
     const top = this.shadowRoot.querySelector(".top");
     top.style.display = [...top.children].some((b) => !b.hidden) ? "" : "none";
   }
-  set hass(h) { this._hass = h; for (const i of this._items || []) i.card.hass = h; this._show(); }
+  set hass(h) { this._hass = h; for (const i of this._items || []) if (i.card) i.card.hass = h; this._show(); }
   connectedCallback() { this._ro = new ResizeObserver(() => this._place()); this._ro.observe(this); }
   disconnectedCallback() { this._ro?.disconnect(); }
   getCardSize() { return 30; }
 }
 
 for (const [tag, cls, name] of [["wx-now-card", WxNow, "Weather: now"], ["wx-hourly-card", WxHourly, "Weather: next 24 hours"], ["wx-daily-card", WxDaily, "Weather: 10 days"],
-  ["wx-lightning-card", WxLightning, "Weather: lightning"], ["wx-fire-card", WxFire, "Weather: fire danger"], ["wx-alerts-card", WxAlerts, "Weather: NWS alerts"], ["wx-radar-card", WxRadar, "Weather: radar"], ["wx-page", WxPage, "Weather: whole page"]]) {
+  ["wx-lightning-card", WxLightning, "Weather: lightning"], ["wx-fire-card", WxFire, "Weather: fire danger"], ["wx-alerts-card", WxAlerts, "Weather: NWS alerts"], ["wx-radar-card", WxRadar, "Weather: radar"], ["wx-radar-link", WxRadarLink, "Weather: link to the radar"], ["wx-page", WxPage, "Weather: whole page"]]) {
   if (!customElements.get(tag)) customElements.define(tag, cls);
   (window.customCards = window.customCards || []).push({ type: tag, name, description: "Part of the Ecowitt weather page" });
 }

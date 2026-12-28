@@ -172,6 +172,9 @@
     "switch": {
       "hail_alerts": {
         "name": "Hail alerts"
+      },
+      "radar_on_page": {
+        "name": "Radar on the Weather tab"
       }
     },
     "button": {

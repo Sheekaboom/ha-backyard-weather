@@ -86,23 +86,56 @@ def test_page_stays_put_when_the_radar_arrives(ha, page):
 
     page.wait_for_timeout(5000)
     before = cards()
-    assert before["wx-radar-card"]["h"] >= 520 and "Repairs" in before["wx-radar-card"]["text"]
+    assert before["wx-radar-card"]["h"] >= 380 and "Repairs" in before["wx-radar-card"]["text"]
     page.evaluate("""() => customElements.define('weather-radar-card', class extends HTMLElement {
         setConfig(c) { this.innerHTML = `<ha-card style="display:block;height:${c.height}">map</ha-card>`; }
     })""")
-    page.wait_for_timeout(1000)
+    page.wait_for_timeout(4000)
     after = cards()
     assert "map" in after["wx-radar-card"]["text"]
     for tag in CARDS:
         assert abs(after[tag]["y"] - before[tag]["y"]) <= 1, tag
 
 
+def radar(ha, on):
+    ha.post(f"/api/services/switch/turn_{'on' if on else 'off'}", {"entity_id": "switch.wx_radar_on_page"})
+    ha.wait(lambda: ha.state("switch.wx_radar_on_page")["state"] == ("on" if on else "off"))
+
+
+@pytest.fixture
+def no_radar(ha):
+    radar(ha, False)
+    yield
+    radar(ha, True)
+
+
+def test_page_without_the_radar(ha, page, no_radar):
+    page.goto(ha.url + "/backyard-weather/home")
+    cards = find(ha, page, "cards", lambda c: CARDS - {"wx-radar-card"} | {"wx-radar-link"} <= {x["tag"] for x in c})
+    page.evaluate("""() => customElements.define('weather-radar-card', class extends HTMLElement {
+        setConfig() { window.maps = (window.maps || 0) + 1; this.innerHTML = '<ha-card style="display:block;height:100%">map</ha-card>'; }
+    })""")
+    page.wait_for_timeout(4000)
+    assert "wx-radar-card" not in {c["tag"] for c in cards} and not page.evaluate("window.maps"), "a hidden map must not load"
+    # The switch works on an open page
+    radar(ha, True)
+    find(ha, page, "cards", lambda c: any(x["tag"] == "wx-radar-card" and "map" in x["text"] and "Loading" not in x["text"] for x in c))
+    assert page.evaluate("window.maps") == 1
+    # A tap on the small map opens the full one
+    page.get_by_label("Open the full radar").click()
+    ha.wait(lambda: page.url.endswith("/backyard-weather/radar") and page.evaluate("window.maps") == 2)
+
+
+@pytest.mark.parametrize("map_on", [True, False], ids=["map", "no-map"])
 @pytest.mark.parametrize("storm", [False, True], ids=["calm", "storm"])
-def test_no_holes_between_cards(ha, page, storm):
+def test_no_holes_between_cards(ha, page, storm, map_on, request):
+    if not map_on:
+        request.getfixturevalue("no_radar")
     ha.post("/api/states/binary_sensor.wx_thunderstorm_near", {"state": "on" if storm else "off"})
     phone = page.viewport_size["width"] < 600
     page.goto(ha.url + "/backyard-weather/home")
-    find(ha, page, "cards", lambda c: CARDS <= {x["tag"] for x in c} and ("wx-lightning-card" in {x["tag"] for x in c}) == storm)
+    want = (CARDS - {"wx-radar-card"}) | ({"wx-radar-card"} if map_on else {"wx-radar-link"}) | ({"wx-lightning-card"} if storm else set())
+    find(ha, page, "cards", lambda c: want == {x["tag"] for x in c} - {"wx-page", "wx-alerts-card"})
     for width, columns in ((390, 1),) if phone else ((1024, 2), (1280, 2), (1440, 2), (1536, 3), (1920, 3), (2560, 3)):
         page.set_viewport_size({"width": width, "height": 900})
         page.wait_for_timeout(700)
