@@ -59,3 +59,11 @@ def test_charts_and_links():
     before = {p.name: p.read_text() for p in (ROOT / "docs/charts").glob("*.svg")}
     subprocess.run([sys.executable, ROOT / "docs/charts/draw.py"], check=True)
     assert before == {p.name: p.read_text() for p in (ROOT / "docs/charts").glob("*.svg")}, "run docs/charts/draw.py"
+
+
+def test_radar_on_both_tabs():
+    text = (CODE / "frontend/dashboard.yaml").read_text()
+    assert text.count("type: custom:wx-radar-card") == text.count("dwd_wind_flow: true") == text.count("dwd_wind_flow_color_dark:") == 2
+    assert "dwd_wind:" not in text, "arrows were too distracting"
+    # MapTiles alone stays bright in dark mode
+    assert "map_style: MapTiles\n" not in text

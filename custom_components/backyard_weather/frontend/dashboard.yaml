@@ -27,7 +27,7 @@ views:
           - type: custom:wx-radar-card
             data_source: NOAA
             # A lighter map and fewer frames than the Radar tab, so it loads faster
-            map_style: MapTiles
+            map_style: Auto
             low_power_mode: true
             zoom_level: 7
             past_minutes: 60
@@ -44,7 +44,10 @@ views:
             lightning_max_age_minutes: 30
             show_alerts: true
             wind_source: ndfd_wind
-            dwd_wind: arrows
+            # Wind as soft moving lines. The violet tint keeps them apart from the radar's colors
+            dwd_wind_flow: true
+            dwd_wind_flow_color_light: rgba(92, 62, 190, 0.55)
+            dwd_wind_flow_color_dark: rgba(186, 170, 255, 0.6)
             # Lets a finger or the wheel scroll the page past the map.
             # The Radar tab has a map you can drag around.
             disable_scroll: true
@@ -167,5 +170,7 @@ views:
         show_alerts: true
         show_wildfires: true
         wind_source: ndfd_wind
-        dwd_wind: arrows
+        # Wind as soft moving lines. The violet tint keeps them apart from the radar's colors
         dwd_wind_flow: true
+        dwd_wind_flow_color_light: rgba(92, 62, 190, 0.55)
+        dwd_wind_flow_color_dark: rgba(186, 170, 255, 0.6)
