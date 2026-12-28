@@ -160,6 +160,52 @@ def test_no_holes_between_cards(ha, page, storm, map_on, request):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
 
 
+def test_lost_connection_leaves_the_page_alone(ha, page):
+    page.goto(ha.url + "/backyard-weather/home")
+    find(ha, page, "cards", lambda c: CARDS <= {x["tag"] for x in c})
+    page.wait_for_timeout(2000)
+    parts = """() => {
+        const out = [];
+        const walk = (r) => r.querySelectorAll('*').forEach((e) => { if (e.localName.startsWith('wx-')) out.push(e); if (e.shadowRoot) walk(e.shadowRoot); });
+        walk(document);
+        return out;
+    }"""
+    page.evaluate(f"() => {{ window.before = ({parts})(); scrollTo(0, 700); }}")
+    page.evaluate("""() => new Promise((done) => {
+        const { connection } = document.querySelector('home-assistant').hass;
+        connection.addEventListener('ready', done);
+        connection.reconnect(true);
+    })""")
+    page.wait_for_timeout(3000)
+    assert page.evaluate(f"() => {{ const now = ({parts})(); return now.length > 5 && now.length === before.length && now.every((e, i) => e === before[i]); }}"), "the cards were made anew"
+    assert page.evaluate("scrollY") == 700
+    # And the page still follows the station
+    ha.station("GW2000A", 51.0)
+    find(ha, page, "cards", lambda c: any(x["tag"] == "wx-now-card" and "51" in x["text"] for x in c))
+
+
+def test_full_radar(ha, page):
+    page.goto(ha.url + "/backyard-weather/radar")
+    find(ha, page, "cards", lambda c: any(x["tag"] == "wx-radar-card" for x in c))
+    # Like the real one: 400px high unless it gets a plain size or a parent with a height, and gray while empty
+    page.evaluate("""() => customElements.define('weather-radar-card', class extends HTMLElement {
+        setConfig(c) {
+            const size = /^[0-9]+px$/.test(c.height) ? c.height : '400px';
+            this.attachShadow({mode: 'open'}).innerHTML = `<style>:host { display:block; height:100%; }
+                .leaflet-container { background:#ddd; height:100%; min-height:${size}; }</style><div class="leaflet-container">map</div>`;
+        }
+    })""")
+    page.wait_for_timeout(1500)
+    card = find(ha, page, "cards", lambda c: c[0]["tag"] == "wx-radar-card")[0]
+    window = page.viewport_size["height"]
+    assert window - 12 <= card["y"] + card["h"] <= window, "the map fills the screen, without scrolling"
+    drawn, color = page.evaluate("""() => {
+        let map; const walk = (r) => r.querySelectorAll('*').forEach((e) => { if (e.className === 'leaflet-container') map = e; if (e.shadowRoot) walk(e.shadowRoot); });
+        walk(document); return [map.offsetHeight, getComputedStyle(map).backgroundColor];
+    }""")
+    assert abs(drawn - card["h"]) <= 1 and color == "rgba(0, 0, 0, 0)", "an empty map must not glare in dark mode"
+
+
 def test_page_that_was_open_during_setup(ha, page):
     # Such a page was made before the integration could add its cards to it
     def before_setup(route):

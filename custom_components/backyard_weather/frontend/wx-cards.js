@@ -359,6 +359,8 @@ class WxRadar extends HTMLElement {
     // Take up the full height from the start, so the page doesn't move when the map arrives
     this.style.display = "block";
     this.style.minHeight = c.height || "400px";
+    // The map only knows plain sizes and makes do with 400px otherwise, but it fills what it is given
+    if (/^calc/.test(c.height)) this.style.height = c.height;
     if (customElements.get("weather-radar-card") && !wait) return this._make();
     this._say("Loading the radar map…");
     // "wait" lets the rest of the page draw before the map starts downloading
@@ -382,7 +384,16 @@ class WxRadar extends HTMLElement {
     this._card.setConfig(this._config);
     if (this._hass) this._card.hass = this._hass;
     this.replaceChildren(this._card);
+    this._clear();
     if (this._opens) this._cover();
+  }
+  /* An empty map is light gray, which glares in dark mode until the map has loaded. Let the card show through */
+  _clear() {
+    const root = this._card.shadowRoot;
+    if (!root) return;
+    const style = new CSSStyleSheet();
+    style.replaceSync(".leaflet-container { background: transparent !important; }");
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, style];
   }
   /* A tap anywhere on a small map opens the full one. The credits at the bottom stay clickable */
   _cover() {
@@ -400,11 +411,14 @@ class WxRadar extends HTMLElement {
 }
 
 /* ---------- The page: columns that stack on their own, so nothing leaves a hole ---------- */
+let lastHeight = 0;
 class WxPage extends HTMLElement {
   setConfig(c) {
     this._config = c;
     this._items = null;
     this._mode = null;
+    // If the page is made anew, it starts as tall as it was, so the scroll position holds
+    if (lastHeight) this.style.minHeight = `${lastHeight}px`;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `<style>
       :host { display:block; box-sizing:border-box; padding:16px; }
@@ -447,6 +461,7 @@ class WxPage extends HTMLElement {
     this._mode = null;
     this._show();
     this._place();
+    setTimeout(() => { this.style.minHeight = ""; }, 1500);
   }
   /* Which card goes where: one column on phones, two on laptops, three on wall screens */
   _place() {
@@ -489,7 +504,7 @@ class WxPage extends HTMLElement {
     top.style.display = [...top.children].some((b) => !b.hidden) ? "" : "none";
   }
   set hass(h) { this._hass = h; for (const i of this._items || []) if (i.card) i.card.hass = h; this._show(); }
-  connectedCallback() { this._ro = new ResizeObserver(() => this._place()); this._ro.observe(this); }
+  connectedCallback() { this._ro = new ResizeObserver(() => { this._place(); if (this._items) lastHeight = this.offsetHeight; }); this._ro.observe(this); }
   disconnectedCallback() { this._ro?.disconnect(); }
   getCardSize() { return 30; }
 }
@@ -499,6 +514,24 @@ for (const [tag, cls, name] of [["wx-now-card", WxNow, "Weather: now"], ["wx-hou
   if (!customElements.get(tag)) customElements.define(tag, cls);
   (window.customCards = window.customCards || []).push({ type: tag, name, description: "Part of the Ecowitt weather page" });
 }
+
+/* ---------- Staying put when the connection comes back ----------
+   After every short break in the connection, Home Assistant loads the dashboard
+   again and makes all cards anew: the map starts over and the page jumps to the
+   top.  If nothing in this dashboard has changed, it keeps what is there.  If a
+   later version works differently, it simply makes them anew again. */
+customElements.whenDefined("ha-panel-lovelace").then(() => {
+  const panel = customElements.get("ha-panel-lovelace").prototype, apply = panel._setLovelaceConfig;
+  if (typeof apply !== "function") return;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  panel._setLovelaceConfig = function (config, raw, mode) {
+    const now = this.lovelace;
+    try {
+      if (this.panel?.url_path === "backyard-weather" && now && now.mode === mode && same(now.rawConfig, raw) && same(now.locale, this.hass.locale)) return undefined;
+    } catch (e) { /* then the usual way */ }
+    return apply.call(this, config, raw, mode);
+  };
+});
 
 /* ---------- The Weather summary on Home Assistant's own Overview ----------
    Home Assistant has no setting for this, so the Overview's layout is adjusted

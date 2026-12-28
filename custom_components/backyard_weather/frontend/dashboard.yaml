@@ -136,7 +136,8 @@ views:
         frame_stride_minutes: 5
         # Without fading. A fade starts from an empty map whenever the loop restarts, which looks like a flash
         animated_transitions: false
-        height: calc(100dvh - 130px)
+        # The whole screen below the title bar
+        height: calc(100dvh - var(--header-height, 56px) - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px) - 4px)
         show_playback: true
         show_progress_bar: true
         progress_bar_touch_height: 36
