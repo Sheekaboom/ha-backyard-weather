@@ -39,9 +39,30 @@ async def async_unload_entry(hass: HomeAssistant, entry: BackyardWeatherEntry) -
 
 async def async_remove_entry(hass: HomeAssistant, entry: BackyardWeatherEntry) -> None:
     """Forget what was learned."""
+    await _async_set_resource(hass, None)
     await Store(hass, 1, DOMAIN).async_remove()
     for name in ("ecowitt", *REPOSITORIES):
         ir.async_delete_issue(hass, DOMAIN, f"missing_{name}")
+
+
+async def _async_set_resource(hass: HomeAssistant, url: str | None) -> None:
+    """Keep one dashboard resource for the cards, or none."""
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA  # noqa: PLC0415
+
+        resources = hass.data[LOVELACE_DATA].resources
+        if not hasattr(resources, "async_create_item"):
+            return  # resources are kept in YAML, which is the user's own
+        await resources.async_get_info()  # loads them
+        ours = [r for r in resources.async_items() if r["url"].startswith(f"{STATIC_URL}/")]
+        for extra in ours[1 if url else 0:]:
+            await resources.async_delete_item(extra["id"])
+        if url and not ours:
+            await resources.async_create_item({"res_type": "module", "url": url})
+        elif url and ours[0]["url"] != url:
+            await resources.async_update_item(ours[0]["id"], {"res_type": "module", "url": url})
+    except Exception:
+        _LOGGER.exception("Could not add the cards as a dashboard resource. Reload open browsers instead")
 
 
 async def _async_add_page(hass: HomeAssistant, entry: BackyardWeatherEntry) -> None:
@@ -55,6 +76,9 @@ async def _async_add_page(hass: HomeAssistant, entry: BackyardWeatherEntry) -> N
     url = f"{STATIC_URL}/wx-cards.js?v={version}&overview={overview}"
     frontend.add_extra_js_url(hass, url)
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, url))
+    # That reaches pages opened from now on. A dashboard resource also reaches an
+    # app or browser that was already open when this was installed.
+    await _async_set_resource(hass, url)
 
     # Home Assistant has no public way for an integration to add a dashboard, so
     # a change there must not take the sensors and alerts down with it.

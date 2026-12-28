@@ -29,7 +29,7 @@ Needs Home Assistant 2026.11 or later, set to US customary units. Radar, alerts 
    set up for your home zone. If something can't be installed, **Settings > System > Repairs** offers it again.
 3. Add **Ecowitt** too, if you haven't. Enter the server, path and port it shows in the gateway's web page, under Weather
    Services > Customized. The gateway needs a plain `http://` address. A short upload interval keeps the page fresh.
-4. Reload the browser. **Weather** is in the sidebar.
+4. **Weather** is in the sidebar. If its cards show "Configuration error", refresh the page, or close and reopen the app.
 
 If you used the copy-and-paste version, first delete `packages/wx_weather.yaml`, `custom_templates/wx.jinja`,
 `dashboards/wx_weather.yaml` and `www/wx-cards.js`, then restart.

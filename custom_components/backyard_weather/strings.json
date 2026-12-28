@@ -17,6 +17,9 @@
     },
     "abort": {
       "single_instance_allowed": "Already set up."
+    },
+    "create_entry": {
+      "default": "Weather is now in the sidebar. If its cards show \"Configuration error\", refresh the page, or close and reopen the app."
     }
   },
   "options": {

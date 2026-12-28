@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 
 import pytest
 
@@ -26,7 +27,7 @@ WALK = """(want) => {
 @pytest.fixture(scope="module")
 def browser():
     with sync_api.sync_playwright() as p:
-        b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox"])
+        b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox", "--disable-features=LocalNetworkAccessChecks"])
         yield b
         b.close()
 
@@ -65,6 +66,41 @@ def test_weather_page(ha, page):
     assert "Next 7 days" in text["wx-fire-card"]
     ours = [p for p in page.problems if "wx" in p.lower()]
     assert not ours, ours
+
+
+def test_page_stays_put_when_the_radar_arrives(ha, page):
+    page.goto(ha.url + "/backyard-weather/home")
+
+    def cards():
+        return {c["tag"]: c for c in find(ha, page, "cards", lambda c: CARDS <= {x["tag"] for x in c})}
+
+    page.wait_for_timeout(5000)
+    before = cards()
+    assert before["wx-radar-card"]["h"] >= 520 and "Repairs" in before["wx-radar-card"]["text"]
+    page.evaluate("""() => customElements.define('weather-radar-card', class extends HTMLElement {
+        setConfig(c) { this.innerHTML = `<ha-card style="display:block;height:${c.height}">map</ha-card>`; }
+    })""")
+    page.wait_for_timeout(1000)
+    after = cards()
+    assert "map" in after["wx-radar-card"]["text"]
+    for tag in CARDS:
+        assert abs(after[tag]["y"] - before[tag]["y"]) <= 1, tag
+
+
+def test_page_that_was_open_during_setup(ha, page):
+    # Such a page was made before the integration could add its cards to it
+    def before_setup(route):
+        reply = route.fetch()
+        html = reply.text()
+        assert "wx-cards.js" in html
+        route.fulfill(response=reply, body=re.sub(r"/backyard_weather_files/wx-cards\.js[^\"]*", "/static/none.js", html))
+
+    page.route(ha.url + "/home", before_setup)
+    page.goto(ha.url + "/home")
+    ha.wait(lambda: page.evaluate("!!document.querySelector('home-assistant')?.hass?.panels?.['backyard-weather']"), 40)
+    assert not page.evaluate("!!customElements.get('wx-now-card')")
+    page.evaluate("() => { history.pushState(null, '', '/backyard-weather/home'); window.dispatchEvent(new CustomEvent('location-changed')) }")
+    find(ha, page, "cards", lambda c: CARDS <= {x["tag"] for x in c})
 
 
 def test_overview_summary(ha, page):

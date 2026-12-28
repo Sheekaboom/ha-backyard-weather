@@ -26,11 +26,12 @@ views:
         cards:
           - type: custom:wx-radar-card
             data_source: NOAA
-            map_style: MapTilesVector
-            vector_labels: above
+            # A lighter map and fewer frames than the Radar tab, so it loads faster
+            map_style: MapTiles
+            low_power_mode: true
             zoom_level: 7
             past_minutes: 60
-            frame_stride_minutes: 5
+            frame_stride_minutes: 10
             height: 520px
             show_playback: true
             show_progress_bar: true

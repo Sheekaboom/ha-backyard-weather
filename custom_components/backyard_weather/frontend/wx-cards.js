@@ -340,14 +340,24 @@ class WxAlerts extends WxBase {
 class WxRadar extends HTMLElement {
   setConfig(c) {
     this._config = { ...c, type: "custom:weather-radar-card" };
-    this.innerHTML = "";
     this._card = null;
+    // Take up the full height from the start, so the page doesn't move when the map arrives
+    this.style.display = "block";
+    this.style.minHeight = c.height || "400px";
     if (customElements.get("weather-radar-card")) return this._make();
+    this._say("Loading the radar map…");
     customElements.whenDefined("weather-radar-card").then(() => { if (!this._card) this._make(); });
-    setTimeout(() => {
-      if (this._card) return;
-      this.innerHTML = `<ha-card style="padding:16px;line-height:1.5">The radar needs one more download. Open <b>Settings &gt; System &gt; Repairs</b> to add <b>Weather Radar Card</b> with one tap, then reload this page.</ha-card>`;
-    }, 5000);
+    setTimeout(() => this._explain(), 4000);
+  }
+  _say(html) {
+    this.innerHTML = `<ha-card style="box-sizing:border-box;height:100%;min-height:inherit;padding:16px;line-height:1.5;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--secondary-text-color)"><span>${html}</span></ha-card>`;
+  }
+  async _explain() {
+    if (this._card || !this._hass) return;
+    // Still loading on a slow connection is not the same as not installed
+    const files = await this._hass.callWS({ type: "lovelace/resources" }).catch(() => null);
+    if (this._card || !files || files.some((f) => f.url.includes("weather-radar-card"))) return;
+    this._say("The radar needs one more download. Open <b>Settings &gt; System &gt; Repairs</b> to add <b>Weather Radar Card</b> with one tap, then refresh this page.");
   }
   _make() {
     this._card = document.createElement("weather-radar-card");
