@@ -1,6 +1,6 @@
 # How it works
 
-Tap a chart to zoom in.
+Tap a chart to zoom in. The exact formulas and numbers are in [How the data is combined](algorithms.md).
 
 - [The whole picture](#the-whole-picture)
 - [24-hour forecast](#24-hour-forecast)

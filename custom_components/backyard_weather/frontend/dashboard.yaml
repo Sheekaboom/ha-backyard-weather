@@ -24,7 +24,7 @@ views:
             bare_two: a
             when: { entity: binary_sensor.wx_thunderstorm_near, state: "on" }
             card: { type: custom:wx-lightning-card }
-          # A quick look: only the latest picture, and it loads after the rest of the page.
+          # A quick look: it stands still on the latest picture, and it loads after the rest of the page.
           # Animation, wind and warnings are on the Radar tab, one tap away
           - at: b
             when: { entity: switch.wx_radar_on_page, state: "on" }
@@ -38,7 +38,11 @@ views:
               low_power_mode: true
               static_map: true
               zoom_level: 7
-              past_minutes: 0
+              # Two spare pictures. With a single one the map goes blank at every update, because the
+              # old one is removed before the new one has arrived. Sometimes two arrive at once
+              past_minutes: 10
+              frame_stride_minutes: 5
+              start_paused: true
               height: 380px
               show_color_bar: true
               show_lightning: true
@@ -130,6 +134,8 @@ views:
         zoom_level: 7
         past_minutes: 120
         frame_stride_minutes: 5
+        # Without fading. A fade starts from an empty map whenever the loop restarts, which looks like a flash
+        animated_transitions: false
         height: calc(100dvh - 130px)
         show_playback: true
         show_progress_bar: true

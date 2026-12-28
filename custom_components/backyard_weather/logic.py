@@ -228,9 +228,10 @@ def short_term(hourly: dict, stats: dict | None, obs: dict[str, float | None], r
         if raining:
             chance = max(chance, 90 * exp(-lead))
         gust = get("gust", i)
+        hum = None if dew is None else humidity_from(temp, dew)
         rows.append({
-            "t": times[i], "temp": round(temp, 1), "raw": hourly["temp"][i],
-            "dew": None if dew is None else round(dew, 1), "hum": None if dew is None else humidity_from(temp, dew),
+            "t": times[i], "temp": round(temp, 1), "feels": None if hum is None or wind is None else feels_like(temp, hum, wind), "raw": hourly["temp"][i],
+            "dew": None if dew is None else round(dew, 1), "hum": hum,
             "wind": None if wind is None else round(wind), "gust": None if gust is None else round(max(gust * ratio, wind or 0)),
             "dir": get("dir", i), "chance": round(chance), "qpf": get("qpf", i, 0), "snow": get("snow", i, 0),
             "cape": get("cape", i, 0), "cond": condition(get("code", i, 3), get("day", i, 1)),

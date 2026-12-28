@@ -2,7 +2,7 @@
 
 A Home Assistant weather page built around your own Ecowitt station (GW1200, GW2000, GW3000 and others), for wall screens and phones.
 
-- Current conditions from your station, updated as each reading arrives
+- Current conditions and feels-like temperature from your station, updated as each reading arrives
 - Animated radar on its own tab, with wind, lightning and warning overlays, and an optional quick look on the main page
 - Nearest lightning, its direction, and whether the storm is approaching
 - 24-hour forecast tuned by your station, rain for the next 3 hours, and a 10-day outlook
@@ -11,6 +11,8 @@ A Home Assistant weather page built around your own Ecowitt station (GW1200, GW2
 
 **[How it works, in charts](docs/how-it-works.md)**: [24-hour forecast](docs/how-it-works.md#24-hour-forecast) · [hail alerts](docs/how-it-works.md#hail-alerts) ·
 [lightning](docs/how-it-works.md#lightning) · [fire danger](docs/how-it-works.md#fire-danger)
+
+**[How the data is combined](docs/algorithms.md)**: every formula and number, with flow charts, for improving them
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/overview-dark.svg">
@@ -40,7 +42,7 @@ If you used the copy-and-paste version, first delete `packages/wx_weather.yaml`,
 picked wrongly. Sensors are normally found by themselves, and a new gateway takes over once it reports.
 
 **Show radar on this page**, a switch on the Weather tab, adds or removes the small radar map there, for everyone who uses
-the page. The map shows only the latest picture and loads after everything else. Tap it for the full radar.
+the page. The map stands still on the latest picture and loads after everything else. Tap it for the full radar.
 
 ## The Overview page
 

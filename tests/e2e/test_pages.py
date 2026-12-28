@@ -33,6 +33,13 @@ STACKS = """() => {
   })).filter((col) => col.length);
 }"""
 
+# Only the page sees this. The real sensor stays on for 30 minutes after a strike in another test
+PRETEND = """async (state) => {
+  await customElements.whenDefined('wx-page');
+  const proto = customElements.get('wx-page').prototype, set = Object.getOwnPropertyDescriptor(proto, 'hass').set, id = 'binary_sensor.wx_thunderstorm_near';
+  Object.defineProperty(proto, 'hass', {set(h) { set.call(this, {...h, states: {...h.states, [id]: {...h.states[id], state}}}); }});
+}"""
+
 
 @pytest.fixture(scope="module")
 def browser():
@@ -73,6 +80,8 @@ def test_weather_page(ha, page):
             assert word not in card["text"].split("}")[-1], f"{word} in {card['tag']}"
     text = {c["tag"]: c["text"] for c in cards}
     assert "46" in text["wx-now-card"]
+    assert "Feels like" in text["wx-now-card"] and "Feels like –" not in text["wx-now-card"]
+    assert "Feels like" in text["wx-hourly-card"]  # the line in the chart, as the test wind makes a chill
     assert "Next 7 days" in text["wx-fire-card"]
     ours = [p for p in page.problems if "wx" in p.lower()]
     assert not ours, ours
@@ -131,9 +140,9 @@ def test_page_without_the_radar(ha, page, no_radar):
 def test_no_holes_between_cards(ha, page, storm, map_on, request):
     if not map_on:
         request.getfixturevalue("no_radar")
-    ha.post("/api/states/binary_sensor.wx_thunderstorm_near", {"state": "on" if storm else "off"})
     phone = page.viewport_size["width"] < 600
     page.goto(ha.url + "/backyard-weather/home")
+    page.evaluate(PRETEND, "on" if storm else "off")
     want = (CARDS - {"wx-radar-card"}) | ({"wx-radar-card"} if map_on else {"wx-radar-link"}) | ({"wx-lightning-card"} if storm else set())
     find(ha, page, "cards", lambda c: want == {x["tag"] for x in c} - {"wx-page", "wx-alerts-card"})
     for width, columns in ((390, 1),) if phone else ((1024, 2), (1280, 2), (1440, 2), (1536, 3), (1920, 3), (2560, 3)):

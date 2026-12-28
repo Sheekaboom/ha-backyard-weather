@@ -17,10 +17,10 @@ const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null
 const fix = (v, d = 0) => (num(v) === null ? "–" : (Math.round(Number(v) * 10 ** d) / 10 ** d + 0).toFixed(d));
 
 const CSS = `
-  :host { display:flex; flex-direction:column; --wx-temp:#f47230; --wx-rain:#257de0; --wx-ink:var(--primary-text-color); --wx-soft:var(--secondary-text-color);
+  :host { display:flex; flex-direction:column; --wx-temp:#f47230; --wx-feels:#7a4fd0; --wx-rain:#257de0; --wx-ink:var(--primary-text-color); --wx-soft:var(--secondary-text-color);
     --wx-line:var(--divider-color); --wx-bg:var(--ha-card-background, var(--card-background-color, #fff));
     --wx-warn:#d28e05; --wx-serious:#e76624; --wx-critical:#d03b3b; }
-  :host([dark]) { --wx-temp:#e76624; --wx-rain:#338ced; }
+  :host([dark]) { --wx-temp:#e76624; --wx-feels:#a184ea; --wx-rain:#338ced; }
   ha-card { padding:16px; container-type:inline-size; color:var(--wx-ink); flex:1 0 auto; box-sizing:border-box; }
   h2 { font-size:16px; font-weight:500; margin:0 0 12px; line-height:1.3; }
   .soft { color:var(--wx-soft); } .small { font-size:13px; line-height:1.4; }
@@ -73,7 +73,7 @@ class WxNow extends WxBase {
   css = `
     .top { display:grid; grid-template-columns:1fr auto; gap:16px; align-items:center; }
     .t { font-size:72px; line-height:1; font-weight:300; letter-spacing:-.03em; } .t sup { font-size:.4em; vertical-align:top; position:relative; top:.2em; }
-    .cond { display:flex; align-items:center; gap:8px; font-size:18px; margin:8px 0 4px; } .cond ha-icon { --mdc-icon-size:28px; }
+    .feels { font-size:20px; margin:6px 0 2px; display:block; } .cond { display:flex; align-items:center; gap:8px; font-size:18px; margin:8px 0 4px; } .cond ha-icon { --mdc-icon-size:28px; }
     .wind { text-align:center; } .wind svg { width:128px; height:128px; display:block; }
     ul { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:8px; } li { display:flex; gap:10px; align-items:center; font-size:15px; line-height:1.35; }
     li ha-icon { --mdc-icon-size:22px; flex:none; color:var(--wx-soft); } li.warning ha-icon { color:var(--wx-warn); } li.serious ha-icon { color:var(--wx-serious); }
@@ -100,8 +100,8 @@ class WxNow extends WxBase {
       ${live === null ? `<div class="miss">No reading from the weather station. ${t === null ? "" : "Showing the online forecast instead. "}Check the Ecowitt integration, or choose the sensors by hand in the Backyard Weather settings.</div>` : ""}
       <div class="top"><div>
         <button class="t num" data-e="sensor.wx_temperature" aria-label="Temperature ${fix(t)} degrees">${fix(t)}<sup>°</sup></button>
+        <button class="feels num" data-e="sensor.wx_feels_like">Feels like ${fix(this.st("sensor.wx_feels_like") ?? hrs[0]?.feels)}°</button>
         <div class="cond">${w ? `<ha-icon icon="${ICON[w] || "mdi:weather-cloudy"}"></ha-icon>${LABEL[w] || esc(w)}` : ""}</div>
-        <div class="soft small num">Feels like ${fix(this.st("sensor.wx_feels_like"))}°</div>
         <div class="soft small num">So far today ${fix(hi)}° / ${fix(lo)}°</div>
       </div><button class="wind" data-e="sensor.wx_wind_speed" aria-label="Wind">${this.dial()}</button></div>
       ${items.length ? `<ul>${items.slice(0, 5).map((i) => `<li class="${esc(i.level)}"><ha-icon icon="${esc(i.icon)}"></ha-icon><span>${esc(i.text)}</span></li>`).join("")}</ul>` : ""}
@@ -150,12 +150,16 @@ class WxHourly extends WxBase {
     this.H = H;
     const W = Math.max(260, (this.clientWidth || 600) - 34), L = 30, R = 10, T = 48, TH = 130, PT = T + TH + 34, PH = 44, B = 40;
     const n = H.length, x = (i) => L + ((W - L - R) * (i + 0.5)) / n;
-    const all = H.flatMap((h) => [h.temp, h.raw]).filter((v) => v != null);
+    const all = H.flatMap((h) => [h.temp, h.raw, h.feels]).filter((v) => v != null);
     let lo = Math.floor((Math.min(...all) - 2) / 5) * 5, hi = Math.ceil((Math.max(...all) + 2) / 5) * 5;
     const step = hi - lo > 40 ? 20 : hi - lo > 20 ? 10 : 5;
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
     const y = (v) => T + TH - ((v - lo) / (hi - lo)) * TH;
     const line = (k) => H.map((h, i) => (h[k] == null ? "" : `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(h[k]).toFixed(1)}`)).join("");
+    // Feels like is only drawn where it differs from the temperature
+    const apart = (h) => h?.feels != null && Math.abs(h.feels - h.temp) >= 1;
+    let feels = "";
+    H.forEach((h, i) => { if (apart(h)) feels += `${apart(H[i - 1]) ? "L" : "M"}${x(i).toFixed(1)} ${y(h.feels).toFixed(1)}${apart(H[i - 1]) || apart(H[i + 1]) ? "" : "h.1"}`; });
     let s = "";
     for (let v = lo; v <= hi; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--wx-line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}°</text>`;
     const every = W < 480 ? 4 : W < 800 ? 3 : 2;
@@ -175,18 +179,20 @@ class WxHourly extends WxBase {
     const icons = H.map((h, i) => (i % every ? "" : `<ha-icon class="ic" icon="${ICON[h.cond] || "mdi:weather-cloudy"}" style="left:${(x(i) / W) * 100}%;top:4px"></ha-icon>`)).join("");
     return `<h2>Next 24 hours</h2>${this.rain()}
       <div class="key small soft"><span><svg><line x1="0" x2="22" y1="4" y2="4" stroke="var(--wx-temp)" stroke-width="2"/></svg>Temperature, tuned with your station</span>
+      ${feels ? `<span><svg><line x1="0" x2="22" y1="4" y2="4" stroke="var(--wx-feels)" stroke-width="2"/></svg>Feels like</span>` : ""}
       <span><svg><line x1="0" x2="22" y1="4" y2="4" stroke="var(--wx-soft)" stroke-width="2" stroke-dasharray="4 3"/></svg>Online models only</span></div>
       <div class="chart"><svg viewBox="0 0 ${W} ${PT + PH + B}" height="${PT + PH + B}" role="img" aria-label="Hourly temperature, chance of precipitation and wind. The same numbers are in the table below.">
         <style>text{font-size:12px;fill:var(--wx-soft);font-variant-numeric:tabular-nums} text.v{fill:var(--wx-ink);font-weight:500;paint-order:stroke;stroke:var(--wx-bg);stroke-width:3px}</style>
         <path d="${line("raw")}" fill="none" stroke="var(--wx-soft)" stroke-width="2" stroke-dasharray="4 3" opacity=".8"/>
+        ${feels ? `<path d="${feels}" fill="none" stroke="var(--wx-feels)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
         ${s}<path d="${line("temp")}" fill="none" stroke="var(--wx-temp)" stroke-width="2" stroke-linejoin="round" style="mix-blend-mode:normal"/>
         <text x="${L}" y="${PT - 8}">Chance of precipitation</text><line x1="${L}" x2="${W - R}" y1="${PT + PH}" y2="${PT + PH}" stroke="var(--wx-line)"/>
         <line id="cross" y1="${T}" y2="${PT + PH}" stroke="var(--wx-soft)" visibility="hidden"/><circle id="dot" r="5" fill="var(--wx-temp)" stroke="var(--wx-bg)" stroke-width="2" visibility="hidden"/>
       </svg>${icons}<div class="tip num" hidden></div></div>
       <div class="soft small">Bottom row: wind direction and speed in mph</div>
       ${this.score()}
-      <details><summary>Show as a table</summary><div class="scroll"><table class="num"><tr><th>Time</th><th>Temp</th><th>Models</th><th>Precip.</th><th>Humidity</th><th>Wind</th><th>Gust</th></tr>
-      ${H.map((h) => `<tr><td>${esc(this.hour(h.t))}</td><td>${fix(h.temp)}°</td><td>${fix(h.raw)}°</td><td>${h.chance}%</td><td>${fix(h.hum)}%</td><td>${h.dir == null ? "" : compass(h.dir)} ${fix(h.wind)}</td><td>${fix(h.gust)}</td></tr>`).join("")}</table></div></details>`;
+      <details><summary>Show as a table</summary><div class="scroll"><table class="num"><tr><th>Time</th><th>Temp</th><th>Feels</th><th>Models</th><th>Precip.</th><th>Humidity</th><th>Wind</th><th>Gust</th></tr>
+      ${H.map((h) => `<tr><td>${esc(this.hour(h.t))}</td><td>${fix(h.temp)}°</td><td>${fix(h.feels)}°</td><td>${fix(h.raw)}°</td><td>${h.chance}%</td><td>${fix(h.hum)}%</td><td>${h.dir == null ? "" : compass(h.dir)} ${fix(h.wind)}</td><td>${fix(h.gust)}</td></tr>`).join("")}</table></div></details>`;
   }
   rain() {
     const r = this.at("sensor.wx_short_term", "rain15") || [];
@@ -212,7 +218,7 @@ class WxHourly extends WxBase {
       const b = svg.getBoundingClientRect(), px = ((e.clientX - b.left) / b.width) * W;
       const i = Math.max(0, Math.min(n - 1, Math.floor(((px - L) / (W - L - R)) * n))), h = this.H[i];
       cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
-      tip.innerHTML = `<b>${esc(this.time(h.t, { weekday: "short", hour: "numeric" }))}, ${LABEL[h.cond] || ""}</b><br>${fix(h.temp)}° (models ${fix(h.raw)}°)<br>Precipitation ${h.chance}%${h.snow > 0 ? `, ${fix(h.snow, 1)} in snow` : h.qpf > 0 ? `, ${fix(h.qpf, 2)} in` : ""}<br>Wind ${h.dir == null ? "" : compass(h.dir)} ${fix(h.wind)}, gust ${fix(h.gust)} mph<br>Humidity ${fix(h.hum)}%`;
+      tip.innerHTML = `<b>${esc(this.time(h.t, { weekday: "short", hour: "numeric" }))}, ${LABEL[h.cond] || ""}</b><br>${fix(h.temp)}° (models ${fix(h.raw)}°)<br>Feels like ${fix(h.feels)}°<br>Precipitation ${h.chance}%${h.snow > 0 ? `, ${fix(h.snow, 1)} in snow` : h.qpf > 0 ? `, ${fix(h.qpf, 2)} in` : ""}<br>Wind ${h.dir == null ? "" : compass(h.dir)} ${fix(h.wind)}, gust ${fix(h.gust)} mph<br>Humidity ${fix(h.hum)}%`;
       tip.hidden = false;
       const at = (x(i) / W) * b.width; tip.style.left = `${at > b.width / 2 ? at - tip.offsetWidth - 12 : at + 12}px`;
     };

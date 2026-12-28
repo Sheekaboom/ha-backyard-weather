@@ -1,5 +1,6 @@
 """Keeps private details and mismatched files out of the repository."""
 
+import ast
 import json
 from pathlib import Path
 import re
@@ -50,7 +51,7 @@ def test_cards_exist():
 
 
 def test_charts_and_links():
-    for page in ("README.md", "docs/how-it-works.md"):
+    for page in ("README.md", "docs/how-it-works.md", "docs/algorithms.md"):
         folder = (ROOT / page).parent
         text = (ROOT / page).read_text()
         for link in re.findall(r'(?:src|srcset)="([^"]+)"|\]\((?!http)([^)#]+)', text):
@@ -61,12 +62,31 @@ def test_charts_and_links():
     assert before == {p.name: p.read_text() for p in (ROOT / "docs/charts").glob("*.svg")}, "run docs/charts/draw.py"
 
 
+def test_algorithm_docs_match_the_code():
+    text = (ROOT / "docs/algorithms.md").read_text()
+    code = {name: ast.parse((CODE / f"{name}.py").read_text()) for name in ("logic", "hub", "const")}
+    functions = {name: {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))} for name, tree in code.items()}
+    named = re.findall(r"`(logic|Hub)\.(\w+)`", text)
+    assert len(named) > 10
+    for where, function in (n for n in named if n[1] != "py"):
+        assert function in functions[where.lower()], f"{where}.{function} is gone"
+    values = {t.id: n.value for name in ("logic", "const") for n in code[name].body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    rows = re.findall(r"^\| `(\w+)` \| [\w.]+ \| `(.+?)` \|", text, re.MULTILINE)
+    assert len(rows) == 5
+    for name, value in rows:
+        assert ast.literal_eval(value) == ast.literal_eval(values[name]), f"{name} changed"
+    # Every link in the list of contents leads somewhere
+    headings = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.MULTILINE)}
+    assert set(re.findall(r"\]\(#([\w-]+)\)", text)) <= headings
+
+
 def test_radar_on_both_tabs():
     text = (CODE / "frontend/dashboard.yaml").read_text()
     assert text.count("type: custom:wx-radar-card") == 2
     quick, full = text.split("  - title: Radar\n")
     # The Weather tab only gets the latest picture, so it stays quick
-    assert "past_minutes: 0" in quick and "wait: true" in quick and "dwd_wind_flow" not in quick and "show_alerts" not in quick
+    assert "past_minutes: 10\n" in quick and "start_paused: true" in quick and "wait: true" in quick and "dwd_wind_flow" not in quick and "show_alerts" not in quick
+    assert "animated_transitions: false" in full, "fading made the map flash"
     assert "dwd_wind_flow: true" in full and "dwd_wind_flow_color_dark:" in full
     assert "dwd_wind:" not in text, "arrows were too distracting"
     # MapTiles alone stays bright in dark mode

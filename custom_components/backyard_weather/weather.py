@@ -100,7 +100,7 @@ class HomeWeather(BackyardWeatherEntity, WeatherEntity):
         """Return the next 24 hours."""
         return [
             Forecast(
-                datetime=_iso(h["t"]), condition=h["cond"], native_temperature=h["temp"], humidity=h["hum"], native_dew_point=h["dew"],
+                datetime=_iso(h["t"]), condition=h["cond"], native_temperature=h["temp"], native_apparent_temperature=h["feels"], humidity=h["hum"], native_dew_point=h["dew"],
                 native_precipitation=h["qpf"], precipitation_probability=h["chance"], native_wind_speed=h["wind"],
                 native_wind_gust_speed=h["gust"], wind_bearing=h["dir"],
             )

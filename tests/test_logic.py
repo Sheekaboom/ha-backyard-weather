@@ -45,6 +45,24 @@ def test_short_term_fades_to_the_models():
     assert all(a["temp"] >= b["temp"] for a, b in zip(rows, rows[1:], strict=False))
 
 
+def test_example_in_the_docs():
+    """The numbers in docs/algorithms.md and its chart."""
+    models = {"nbm": 2, "ecmwf": 1, "best_match": 1}
+    now, later = (54, 48, 44), (47, 44, 42)
+    block = {"time": [0, 3600, 7200, 10800]}
+    for i, name in enumerate(models):
+        block[f"temperature_2m_{name}"] = [now[i], now[i], later[i], later[i]]
+        block[f"dew_point_2m_{name}"], block[f"wind_speed_10m_{name}"] = [20] * 4, [10] * 4
+    hourly = logic.blend_models({"hourly": block, "daily": {"time": []}}, models)["hourly"]
+    assert hourly["temp"] == [50, 50, 45, 45]
+    last = logic.short_term(hourly, None, {"temp": 54, "dew": 20, "wind": 10}, False, 0)[-1]
+    assert last["raw"] == 45 and last["temp"] == 47.2
+    # Wind chill from the tuned numbers
+    assert last["feels"] == logic.feels_like(last["temp"], last["hum"], 10) < last["temp"]
+    share = [round(min(1, math.exp(-(m - 7.5) / 30)), 2) for m in (15, 30, 60)]
+    assert share == [0.78, 0.47, 0.17]
+
+
 def test_blend_handles_missing_models():
     block = {"time": [0], "temperature_2m_a": [40.0], "temperature_2m_b": [None]}
     day = {"time": [0], "temperature_2m_max_a": [50], "temperature_2m_min_a": [30], "temperature_2m_max_b": [60], "temperature_2m_min_b": [None]}

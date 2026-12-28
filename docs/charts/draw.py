@@ -1,4 +1,4 @@
-"""Draws the charts for docs/how-it-works.md, light and dark. Run: python docs/charts/draw.py"""
+"""Draws the charts for docs/how-it-works.md and docs/algorithms.md, light and dark. Run: python docs/charts/draw.py"""
 
 from html import escape
 from pathlib import Path
@@ -195,5 +195,94 @@ def lightning():
     c.save()
 
 
-for draw in (overview, forecast, hail, fire, lightning):
+def pipeline():
+    c = Chart("pipeline", 830, "Which function combines which data, from the sources to the page")
+    c.text(20, 32, "Sources, in hub.py", 16, True, False)
+    y = 46
+    st = c.box(20, y, 204, 66, "Ecowitt station", "_read_station", "0.3 s after an upload", kind="in")
+    mo = c.box(238, y, 204, 66, "Three models", "async_update_model", "every 15 minutes", kind="in")
+    gr = c.box(456, y, 204, 66, "Past rain, snow cover", "async_update_ground", "every 3 hours", kind="in")
+    c.text(134, 150, "Maths, in logic.py", 16, True, False)
+    bl = c.box(238, 172, 204, 60, "blend_models", "one weighted average", kind="work")
+    c.arrow(mo["b"], bl["t"])
+    le = c.box(20, 282, 204, 66, "learn", "how long a gap lasts,", "once an hour", kind="work")
+    c.arrow(st["b"], (122, 282))
+    c.arrow(bl["b"], (340, 257), (175, 257), (175, 282))
+    sh = c.box(238, 282, 204, 66, "short_term", "24 hours, tuned", "every minute", kind="work")
+    c.arrow(bl["b"], sh["t"])
+    c.arrow(le["r"], sh["l"])
+    ra = c.box(20, 398, 204, 66, "rain_next", "gauge into model,", "3 hours", kind="work")
+    c.arrow(st["l"], (8, 79), (8, 431), ra["l"])
+    c.box(238, 398, 422, 66, "fire_outlook", "tuned hours + models + wet ground + Red Flag Warnings", "every minute", kind="work")
+    c.arrow(sh["b"], (340, 398))
+    c.arrow(gr["b"], (558, 398))
+    al = c.box(20, 520, 204, 66, "Weather Service", "async_update_alerts", "every minute", kind="in")
+    bz = c.box(456, 520, 204, 66, "Blitzortung", "_update_lightning", "1 s after a strike", kind="in")
+    ha = c.box(20, 622, 204, 60, "hail_in_alert, alert_key", "size, and is it new?", kind="work")
+    ss = c.box(456, 622, 204, 60, "summarize_strikes", "nearest, trend, all clear", kind="work")
+    c.arrow(al["b"], ha["t"])
+    c.arrow(bz["b"], ss["t"])
+    he = c.box(238, 612, 204, 80, "headlines", "everything, turned into", "a few lines, worst first", kind="work")
+    c.arrow((340, 464), he["t"])
+    c.arrow((122, 464), (122, 492), (290, 492), (290, 612))
+    c.arrow(ha["r"], he["l"])
+    c.arrow(ss["l"], he["r"])
+    o = c.box(20, 736, 640, 66, "Entities, then the page", "sensor.wx_short_term, wx_model, wx_fire_danger, wx_lightning, wx_alerts, weather.backyard", "drawn by frontend/wx-cards.js", kind="out")
+    c.arrow(he["b"], o["t"])
+    c.arrow(ha["b"], (122, 736))
+    c.arrow(ss["b"], (558, 736))
+    c.save()
+
+
+def one_hour():
+    c = Chart("one-hour", 760, "How one hour of the forecast is made, with an example")
+    c.text(20, 32, "Example: the temperature 3 hours from now", 16, True, False)
+    a = c.box(20, 48, 204, 66, "NOAA blend", "47°, counts twice", kind="in")
+    b = c.box(238, 48, 204, 66, "ECMWF", "44°, counts once", kind="in")
+    d = c.box(456, 48, 204, 66, "Best match", "42°, counts once", kind="in")
+    m = c.box(170, 160, 340, 66, "Weighted average: 45°", "(2 × 47 + 44 + 42) ÷ 4", kind="work")
+    c.arrow(a["b"], (122, 138), (240, 138), (240, 160))
+    c.arrow(b["b"], m["t"])
+    c.arrow(d["b"], (558, 138), (440, 138), (440, 160))
+    g = c.box(20, 276, 300, 84, "The gap right now: +4°", "your station says 54°,", "the average says 50°", kind="in")
+    k = c.box(360, 276, 300, 84, "Share left after 3 hours: 0.55", "starts at 1, fades with time,", "learned for each hour ahead", kind="work")
+    s = c.box(170, 410, 340, 66, "45° + 4° × 0.55 = 47.2°", "average + gap × share", kind="out")
+    c.arrow(m["b"], s["t"])
+    c.arrow(g["b"], (170, 385), (250, 385), (250, 410))
+    c.arrow(k["b"], (510, 385), (430, 385), (430, 410))
+    c.text(20, 522, "The rest of the hour", 16, True, False)
+    for i, (title, *lines) in enumerate([
+        ("Dew point, wind", "same gap and share,", "each with its own"), ("Humidity", "worked out from the tuned", "temperature and dew point"), ("Feels like", "wind chill or heat index", "from the tuned numbers"),
+        ("Gusts", "model's gust, scaled as", "much as the wind was"), ("Chance of rain", "models only, but at least", "90% fading if it rains now"), ("Sky, direction, amount", "models only,", "never tuned"),
+    ]):
+        c.box(20 + (i % 3) * 218, 538 + (i // 3) * 92, 204, 80, title, *lines, kind=("work", "plain")[i == 5])
+    c.text(340, 738, "Beyond 24 hours the page shows the weighted average as it is.", 13, anchor="middle")
+    c.save()
+
+
+def who_wins():
+    c = Chart("who-wins", 640, "When the station and the models disagree, which one counts")
+    c.text(122, 34, "Your station", 16, True, False, "middle")
+    c.text(340, 34, "How they are combined", 16, True, False, "middle")
+    c.text(558, 34, "Online sources", 16, True, False, "middle")
+    rows = [
+        ("Current readings", "temperature, wind, rain", "Station only", "models if it is silent", "First forecast hour", "stands in for temperature"),
+        ("Rain rate now", "from the gauge", "Hand over within an hour", "gauge leads, model takes over", "15-minute rain", "next 3 hours"),
+        ("Rain by day", "days the gauge has seen", "Gauge wins", "models fill the other days", "Rain by day", "last 30 days"),
+        ("Wind for fire danger", "often a sheltered yard", "The stronger one", "for wind and for gusts", "Model wind", "open country"),
+        ("Hail", "can't be measured", "Warnings only", "nothing from the station", "Weather Service", "size tag or text"),
+        ("Snow on the ground", "can't be measured", "Today's estimate first", "after a day, the forecast's", "Snow cover", "now, and each hour"),
+    ]
+    for i, (a, a2, m, m2, b, b2) in enumerate(rows):
+        y = 50 + i * 94
+        left = c.box(20, y, 190, 70, a, a2, kind="plain" if "can't" in a2 else "in")
+        mid = c.box(236, y, 208, 70, m, m2, kind="work")
+        right = c.box(470, y, 190, 70, b, b2, kind="in")
+        if "can't" not in a2:
+            c.arrow(left["r"], mid["l"])
+        c.arrow(right["l"], mid["r"])
+    c.save()
+
+
+for draw in (overview, forecast, hail, fire, lightning, pipeline, one_hour, who_wins):
     draw()
