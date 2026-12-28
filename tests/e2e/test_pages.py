@@ -184,19 +184,25 @@ def test_lost_connection_leaves_the_page_alone(ha, page):
     find(ha, page, "cards", lambda c: any(x["tag"] == "wx-now-card" and "51" in x["text"] for x in c))
 
 
-def test_full_radar(ha, page):
-    page.goto(ha.url + "/backyard-weather/radar")
+@pytest.mark.parametrize("first", ["radar", "home"], ids=["opened", "switched-to"])
+def test_full_radar(ha, page, first):
+    page.goto(f"{ha.url}/backyard-weather/{first}")
     find(ha, page, "cards", lambda c: any(x["tag"] == "wx-radar-card" for x in c))
     # Like the real one: 400px high unless it gets a plain size or a parent with a height, and gray while empty
     page.evaluate("""() => customElements.define('weather-radar-card', class extends HTMLElement {
-        setConfig(c) {
-            const size = /^[0-9]+px$/.test(c.height) ? c.height : '400px';
+        setConfig(c) { this.c = c; }
+        connectedCallback() {
+            if (this.shadowRoot) return;
+            const c = this.c, size = /^[0-9]+px$/.test(c.height) ? c.height : '400px';
             this.attachShadow({mode: 'open'}).innerHTML = `<style>:host { display:block; height:100%; }
                 .leaflet-container { background:#ddd; height:100%; min-height:${size}; }</style><div class="leaflet-container">map</div>`;
         }
     })""")
+    if first == "home":
+        page.wait_for_timeout(3000)
+        page.evaluate("() => { history.pushState(null, '', '/backyard-weather/radar'); window.dispatchEvent(new CustomEvent('location-changed')) }")
     page.wait_for_timeout(1500)
-    card = find(ha, page, "cards", lambda c: c[0]["tag"] == "wx-radar-card")[0]
+    card = find(ha, page, "cards", lambda c: [x["tag"] for x in c] == ["wx-radar-card"])[0]
     window = page.viewport_size["height"]
     assert window - 12 <= card["y"] + card["h"] <= window, "the map fills the screen, without scrolling"
     drawn, color = page.evaluate("""() => {

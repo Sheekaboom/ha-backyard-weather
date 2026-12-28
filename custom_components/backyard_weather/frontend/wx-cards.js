@@ -361,7 +361,9 @@ class WxRadar extends HTMLElement {
     this.style.minHeight = c.height || "400px";
     // The map only knows plain sizes and makes do with 400px otherwise, but it fills what it is given
     if (/^calc/.test(c.height)) this.style.height = c.height;
-    if (customElements.get("weather-radar-card") && !wait) return this._make();
+    this._ready = !wait && !!customElements.get("weather-radar-card");
+    // Made once this is on the page, because the map has no insides to style before that
+    if (this._ready) return this.connectedCallback();
     this._say("Loading the radar map…");
     // "wait" lets the rest of the page draw before the map starts downloading
     const ready = wait ? new Promise((go) => setTimeout(() => (window.requestIdleCallback || setTimeout)(go, { timeout: 2000 }), 600)) : null;
